@@ -26,14 +26,15 @@ window.Proc=C=>{
   /* ── 입력 ── */
   const B={brush:null,date:null,undo:[]}; // date: null 오늘, '' 모름
   const dateNow=()=>B.date===null?ymd():B.date;
-  async function set(us,p,s,quiet){const me=Store.sess.name,now=Date.now(),dt=dateNow(),ev=[],hold=[],prev=[];
+  async function set(us,p,s,quiet){const lv=C.can('prog');if(lv==='n')return C.toast('공정 상태를 입력할 권한이 없습니다');const me=Store.sess.name,now=Date.now(),dt=dateNow(),ev=[],hold=[],prev=[];
     for(const u of us){const o=st(u,p),[d,h]=u.split('-');if(o.s===s)continue;const e={k:key(p,d),i:h,v:s===0?'':s===1?'1|'+dt:'2|'+dt+'|'+(o.s===1?o.d:o.b)};
-      if(o.s===2&&s<2&&!C.master()&&!(o.u===me&&now-o.t<6e5))hold.push(e);else{const r=raw(u,p);prev.push({k:e.k,i:h,v:r?r[0]:''});ev.push(e)}}
+      if(o.s===2&&s<2&&C.can('undo')!=='y'&&!(o.u===me&&now-o.t<6e5))hold.push(e);else{const r=raw(u,p);prev.push({k:e.k,i:h,v:r?r[0]:''});ev.push(e)}}
+    if(lv==='r'&&ev.length){await C.change(`${P(p).n} ${ev.length}세대 ${TO[s]} 변경`,ranges(ev.map(e=>e.k.split('-')[1]+'-'+e.i)).join(', '),ev.splice(0),'반영','prog');if(!hold.length)return;quiet=true}
     if(ev.length){B.undo.push(prev);if(B.undo.length>30)B.undo.shift();Store.putMany(ev)}
     const U=usedMap(),bad=s?us.filter(u=>blockers(u,p,U).length):[];
     if(!quiet&&ev.length)C.toast(`${P(p).n} ${ev.length}세대 ${ST[s]}${bad.length?` · 선행 공정이 안 끝난 세대 ${bad.length}곳 포함`:''}`,bad.length?3800:1800);
     if(!ev.length&&!hold.length&&!quiet)C.toast('바뀐 세대가 없습니다',1200);
-    if(hold.length)await C.change(`${P(p).n} 완료 되돌리기 ${hold.length}세대`,`${ranges(hold.map(e=>e.k.split('-')[1]+'-'+e.i)).join(', ')} 의 완료를 ${TO[s]} 바꿉니다.`,hold)}
+    if(hold.length)await C.change(`${P(p).n} 완료 되돌리기 ${hold.length}세대`,`${ranges(hold.map(e=>e.k.split('-')[1]+'-'+e.i)).join(', ')} 의 완료를 ${TO[s]} 바꿉니다.`,hold,'반영','undo')}
   async function setAt(us,p,s,date){const d=B.date;B.date=date;try{await set(us,p,s)}finally{B.date=d}}
   function undo(){const x=B.undo.pop();if(!x)return C.toast('되돌릴 입력이 없습니다');Store.putMany(x);C.toast(x.length+'세대를 되돌렸습니다')}
 
@@ -99,7 +100,7 @@ window.Proc=C=>{
     s.onclick=async e=>{const g=e.target.closest('[data-g]');if(e.target.closest('[data-x]'))C.closeSheet();if(g){await set([g.dataset.g],p,2,true);g.closest('tr').remove();o.redo()}if(e.target.closest('[data-a]')){C.closeSheet();await set(L,p,2)}}}
   const seg=(u,p)=>{const q=st(u,p);return`<span class="sg3" data-u="${u}" data-p="${p}">${ST.map((t,i)=>`<button data-s="${i}" class="s${i}" aria-pressed="${q.s===i}">${t}</button>`).join('')}</span>`};
   /* 세대 하나의 전 공정 */
-  function unit(u,redo){const draw=()=>{const U=usedMap(),s=C.sheet(`<h2>${C.nm(u)} 공정</h2><table class="up">${procs().map(p=>{const q=st(u,p.id),bl=blockers(u,p.id,U),w=C.TR(p.id)?C.work(u,p.id):null;return`<tr><td><i style="background:${p.c}"></i><b>${esc(p.n)}</b><small>${q.s?`${md(q.d)}${q.s===1?' 시작':' 완료'}${q.b&&q.s===2?` (시작 ${md(q.b)})`:''} · ${esc(q.u)}`:bl.length?'선행 대기: '+bl.map(z=>esc(P(z).n)).join(', '):'착수 가능'}${w&&w.d?` · 작업팀 체크 ${w.d}/${w.n}`:''}</small>${q.s?`<input type="date" data-day="${p.id}" aria-label="${esc(p.n)} 날짜" value="${q.d.replace(/(....)(..)(..)/,'$1-$2-$3')}">`:''}</td><td class="n">${seg(u,p.id)}</td></tr>`}).join('')}</table><div class="row"><button data-x>닫기</button><button class="pri" data-op>도면 열기</button></div>`);
+  function unit(u,redo){const draw=()=>{const U=usedMap(),s=C.sheet(`<h2>${C.nm(u)} 공정</h2><table class="up">${procs().map(p=>{const q=st(u,p.id),bl=blockers(u,p.id,U),w=C.TR(p.id)?C.work(u,p.id):null;return`<tr><td><i style="background:${p.c}"></i><b>${esc(p.n)}</b><small>${q.s?`${md(q.d)}${q.s===1?' 시작':' 완료'}${q.b&&q.s===2?` (시작 ${md(q.b)})`:''} · ${esc(q.u)}`:bl.length?'선행 대기: '+bl.map(z=>esc(P(z).n)).join(', '):'착수 가능'}${w&&w.d?` · 작업팀 체크 ${w.d}/${w.n}`:''}</small>${q.s&&C.can('prog')==='y'?`<input type="date" data-day="${p.id}" aria-label="${esc(p.n)} 날짜" value="${q.d.replace(/(....)(..)(..)/,'$1-$2-$3')}">`:''}</td><td class="n">${C.can('prog')==='n'?`<b>${ST[q.s]}</b>`:seg(u,p.id)}</td></tr>`}).join('')}</table><div class="row"><button data-x>닫기</button><button class="pri" data-op>도면 열기</button></div>`);
       s.onchange=e=>{const i=e.target.closest('[data-day]');if(!i||!i.value)return;const p=i.dataset.day,q=st(u,p),[d,h]=u.split('-');Store.putMany([{k:key(p,d),i:h,v:q.s+'|'+i.value.replace(/-/g,'')+(q.b?'|'+q.b:'')}]);draw()};
       s.onclick=async e=>{const b=e.target.closest('[data-s]');if(e.target.closest('[data-x]'))return C.closeSheet();if(e.target.closest('[data-op]')){C.closeSheet();return C.open(u)}if(b){await set([u],b.closest('.sg3').dataset.p,+b.dataset.s,true);redo&&redo();if(!$('#wy'))draw()}}};draw()}
 
@@ -114,7 +115,7 @@ window.Proc=C=>{
     const sl=slots(Math.max(1,ps.length),true),per=period(G.per);
     $('.key',el).innerHTML=G.mode==='ready'?`<span><i class="rdy"></i>착수 가능</span><span><i class="blk"></i>선행 대기</span><span><i style="background:var(--ing)"></i>작업중</span><span><i style="background:var(--okbg)"></i>완료</span><span><i class="iss"></i>선행 전 착수</span><em>선행: ${preOf(G.p).map(q=>esc(P(q).n)+(used(q)?'':' (입력 없음, 제외)')).join(', ')||'없음'}</em>`
       :ps.length?`<span class="cellkey">${ps.map((p,i)=>`<b style="left:${sl[i].x*100}%;top:${sl[i].y*100}%;width:${sl[i].w*100}%;height:${sl[i].h*100}%;background:${p.c}">${i+1}</b>`).join('')}</span>${ps.map((p,i)=>`<span>${i+1} ${esc(p.n)}</span>`).join('')}${G.mode==='over'?'<em>채움 완료 · 빗금 작업중</em>':`<em>${md(per[0])}~${md(per[1])} 완료 · 회색은 그 전 완료</em>`}`:'<em>위에서 공정을 고르세요</em>';
-    const paintable=G.mode!=='period',tg=()=>G.p;if(multi&&!G.on.includes(G.p)&&ps.length)G.p=ps[ps.length-1].id;
+    const paintable=G.mode!=='period'&&C.can('prog')!=='n',tg=()=>G.p;if(multi&&!G.on.includes(G.p)&&ps.length)G.p=ps[ps.length-1].id;
     frame($('.fbox',el),{ds,mode:G.mode,p:G.p,ps,per,paint:paintable?tg:null,tap:u=>unit(u,redo),dong:d=>{G.dong=d;redo()}});
     if(ds.length>1&&!$('.zm',el)){const z=zoomBtns(()=>{$('.zm',el).remove();redo()});el.append(z)}else if(ds.length===1&&$('.zm',el))$('.zm',el).remove();
     // 요약

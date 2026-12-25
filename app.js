@@ -3,6 +3,10 @@ const App=(()=>{
   const $=(s,r=document)=>r.querySelector(s),app=$('#app'),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   let M=null,trade='muk',dong='101',V=null,cur=null,metaVer='',adTab='now',Proc=null;
   const master=()=>Store.sess&&Store.sess.role==='master',admin=()=>Store.sess&&(Store.sess.role==='admin'||master());
+  /* 일반관리자 권한: y 바로 가능, r 마스터 승인 필요, n 불가 (기록 cfg|site 의 perm) */
+  const PERM=[['prog','공정 상태 입력','작업중·완료·대기를 골구도에 넣기','y'],['undo','공정 완료 되돌리기','완료를 작업중이나 대기로 바꾸기 (본인이 10분 안에 넣은 것은 제외)','r'],['cfg','공정 설정','공정 추가, 순서, 색, 선행 공정','r'],['fin','끝난 체크 풀기, 한 번에 채우기','모두 체크한 세대의 체크를 풀거나 세대 전체를 채우기','r'],['opt','옵션 정정','세대의 도면 옵션 바꾸기','r'],['line','체크 항목 편집','라인 전체의 체크 대상 빼기·넣기','r'],['lin','인방 높이','문별 인방 높이 입력','r'],['var','변화층','변화층 등록·수정·삭제','r'],['data','도면 자료 올리기','새 도면으로 바꾸기','n']];
+  const perms=()=>{let s={};try{s=JSON.parse((Store.rec('cfg|site').perm||[])[0]||'{}')}catch(e){}return Object.fromEntries(PERM.map(p=>[p[0],/^[yrn]$/.test(s[p[0]])?s[p[0]]:p[3]]))};
+  const can=id=>master()?'y':admin()?perms()[id]||'n':'n';
   const RN={master:'마스터관리자',admin:'일반관리자',worker:'작업자'};
   const time=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return `${d.getMonth()+1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`};
   let tt;const toast=(m,ms=2200)=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms)};
@@ -10,7 +14,7 @@ const App=(()=>{
   const closeSheet=()=>{$('#sheet').hidden=true;$('#sheet').innerHTML=''};
   const ask=(title,body,yes,danger)=>new Promise(r=>{const s=sheet(`<h2>${esc(title)}</h2><p>${esc(body)}</p><div class="row"><button data-n>취소</button><button data-y class="${danger?'danger':'pri'}">${esc(yes)}</button></div>`);$('[data-y]',s).onclick=()=>{closeSheet();r(true)};$('[data-n]',s).onclick=()=>{closeSheet();r(false)}});
   /* 중대한 변경: 마스터는 바로 반영, 일반관리자는 승인요청 */
-  function change(title,body,ev,yes='반영'){return new Promise(r=>{const m=master();const s=sheet(`<h2>${esc(title)}</h2><p>${esc(body)}</p>${m?'':'<p class="note">마스터관리자가 승인하면 반영됩니다.</p><label for="wy">요청 사유</label><textarea id="wy" rows="2" maxlength="200"></textarea>'}<p class="err"></p><div class="row"><button data-n>취소</button><button data-y class="pri">${m?esc(yes):'승인 요청'}</button></div>`);
+  function change(title,body,ev,yes='반영',id){const k0=ev[0].k;id=id||(/^(opt|line|lin|var|cfg)\|/.test(k0)?k0.split('|')[0]:'fin');const lv=can(id);if(lv==='n'){toast('이 작업은 권한이 없습니다. 마스터관리자에게 문의하세요.',2800);return Promise.resolve(false)}return new Promise(r=>{const m=lv==='y';const s=sheet(`<h2>${esc(title)}</h2><p>${esc(body)}</p>${m?'':'<p class="note">마스터관리자가 승인하면 반영됩니다.</p><label for="wy">요청 사유</label><textarea id="wy" rows="2" maxlength="200"></textarea>'}<p class="err"></p><div class="row"><button data-n>취소</button><button data-y class="pri">${m?esc(yes):'승인 요청'}</button></div>`);
     $('[data-n]',s).onclick=()=>{closeSheet();r(false)};$('[data-y]',s).onclick=async()=>{if(m){closeSheet();Store.putMany(ev);r(true);return}const w=$('#wy').value.trim();if(!w){$('.err',s).textContent='사유를 적어 주세요';return}const b=$('[data-y]',s);b.disabled=true;
       try{await Store.request(title+' · '+body,w,ev);closeSheet();toast('승인을 요청했습니다',2600);r(false)}catch(e){$('.err',s).textContent='요청을 보내지 못했습니다. '+e.message;b.disabled=false}}})}
 
@@ -73,7 +77,7 @@ const App=(()=>{
   const unitsOf=d=>Object.keys(M.U).filter(u=>u.startsWith(d+'-'));
   const nm=u=>{const [d,h]=u.split('-');return `${d}동 ${h}호`},fl=u=>Math.floor(u.split('-')[1]/100),lnm=l=>l.endsWith('PH')?l.split('-')[0]+'동 펜트하우스':l.replace('-','동 ')+'호 라인';
   /* 완료 잠금: 마지막 체크를 한 사람은 10분 안에 스스로 되돌릴 수 있다 */
-  const locked=(u,t=trade)=>{const f=Store.rec(UK(u,t)).fin;return!!(f&&f[0])&&!master()&&!(f[2]===Store.sess.name&&Date.now()-f[1]<6e5)};
+  const locked=(u,t=trade)=>{const f=Store.rec(UK(u,t)).fin;return!!(f&&f[0])&&can('fin')!=='y'&&!(f[2]===Store.sess.name&&Date.now()-f[1]<6e5)};
 
   /* ── 층고 변화층 ── */
   function rules(){const R=Store.rec('var|site'),o=M.V.map(r=>({...r,base:1})).filter(r=>!(r.id in R));for(const i in R)if(R[i][0])try{o.push({id:i,...JSON.parse(R[i][0])})}catch(e){}return o.sort((a,b)=>a.d-b.d||b.a-a.a)}
@@ -113,7 +117,7 @@ const App=(()=>{
       <div class="trs" role="tablist" aria-label="공종">${M.trades.map(t=>`<button role="tab" data-t="${t.id}" aria-selected="${t.id===trade}">${esc(t.name)}</button>`).join('')}</div>
       <div class="dongs" role="tablist" aria-label="동"><button role="tab" data-d="all" aria-selected="${dong==='all'}">전체<small></small></button>${ds.map(d=>`<button role="tab" data-d="${d}" aria-selected="${d===dong}">${d}<small></small></button>`).join('')}</div>
       <div class="key"><span><i style="background:var(--okbg)"></i>완료 <b></b></span><span><i style="background:var(--ing)"></i>작업중 <b></b></span><span><i style="background:#fff"></i>대기 <b></b></span><span><i class="kw"></i>작업팀 체크</span>${vr.length?'<span><i class="kv"></i>변화층</span>':''}${dong==='all'?'':'<span><i class="d"></i>옵션</span>'}</div>
-      <div class="dlb" data-dl hidden></div><div class="hbox"><div class="fbox"></div></div>${admin()?'<div class="pbar"></div>':''}`;
+      <div class="dlb" data-dl hidden></div><div class="hbox"><div class="fbox"></div></div>${can('prog')!=='n'?'<div class="pbar"></div>':''}`;
     $('[data-net]').onclick=netInfo;if($('#ad'))$('#ad').onclick=()=>location.hash='admin';
     document.querySelectorAll('.trs button').forEach(b=>b.onclick=()=>{trade=b.dataset.t;Store.set('trade',trade);vHome()});const on=$('.trs [aria-selected=true]');if(on)$('.trs').scrollLeft=on.offsetLeft-60;
     document.querySelectorAll('.dongs button').forEach(b=>b.onclick=()=>goDong(b.dataset.d));
@@ -122,7 +126,7 @@ const App=(()=>{
   const goDong=d=>{dong=d;Store.set('dong',dong);vHome()};
   function paintGrid(){const g=$('.hbox .fbox');if(!g)return;const ds=dong==='all'?dongs():[dong],b=$('.pbar');
     if(b)Proc.bar(b,{p:()=>trade,ds,redo:paintGrid,reports:()=>Proc.reportList(trade,ds)});
-    Proc.frame(g,{ds,mode:'one',p:trade,work:true,paint:admin()?()=>trade:null,dong:goDong,tap:(u,cw)=>dong==='all'&&cw<16?goDong(u.split('-')[0]):location.hash='u-'+u});
+    Proc.frame(g,{ds,mode:'one',p:trade,work:true,paint:can('prog')!=='n'?()=>trade:null,dong:goDong,tap:(u,cw)=>dong==='all'&&cw<16?goDong(u.split('-')[0]):location.hash='u-'+u});
     const z=$('.hbox .zm');if(z)z.remove();if(dong==='all')$('.hbox').append(Proc.zoomBtns(paintGrid));
     const c=[0,0,0];ds.flatMap(unitsOf).forEach(u=>c[Proc.st(u,trade).s]++);document.querySelectorAll('.key b').forEach((e,i)=>e.textContent=c[2-i].toLocaleString());
     document.querySelectorAll('.dongs button').forEach(b=>{const s=b.dataset.d==='all'?Object.keys(M.U):unitsOf(b.dataset.d),d=s.filter(u=>Proc.st(u,trade).s===2).length;$('small',b).textContent=(d&&d/s.length<.01?1:Math.floor(d/s.length*100))+'%'})}
@@ -211,7 +215,7 @@ const App=(()=>{
   function unitMenu(){const u=cur.u,s=status(u),I=M.U[u][3],D=M.K[pid(u)];
     const m=sheet(`<h2>${nm(u)} <span style="font-weight:500">${esc(M.U[u][1])}</span></h2><dl><dt>도면 적용 옵션</dt><dd>${esc(optText(u,trade==='cei'))}${Store.rec('opt|'+u).o&&Store.rec('opt|'+u).o[0]!==null?' (정정됨)':''}</dd><dt>계약 옵션 전체</dt><dd>${I.length?I.map(i=>esc(M.N[i])).join(', '):'없음'}</dd></dl>
       <div class="menu">${trade==='stl'?'<button data-a="lin">인방 높이표<small>이 세대의 문별 인방 높이를 봅니다.</small></button>':''}<button data-a="memo">메모 남기기<small>도면과 현장이 다를 때 적어 두면 모두에게 보입니다.</small></button><button data-a="log">작업 기록 보기</button>${D.O.length?`<button data-a="raw">${cur.raw?'옵션 그림 다시 켜기':'기본형 도면으로 비교'}<small>그림만 바뀌고 체크 항목은 그대로입니다.</small></button>`:''}
-      ${admin()?`<button data-a="prc">공정 상태 정하기<small>이 세대의 전 공정을 대기, 작업중, 완료로 바꿉니다.</small></button><button data-a="opt">옵션 정정<small>옵션표와 실제가 다를 때 이 세대만 바꿉니다.</small></button><button data-a="edit">체크 항목 편집<small>${esc(lnm(M.U[u][0]))} 전체 세대에 적용됩니다.</small></button><button data-a="all">${s.st==='done'?'체크 모두 지우기':'체크 모두 채우기'}<small>도면 체크만 바뀝니다. 공정 완료는 따로 정합니다.</small></button>${master()?'':'<p class="note">위 세 가지는 마스터관리자 승인 후 반영됩니다.</p>'}`:''}</div><div class="row"><button data-x>닫기</button></div>`);
+      ${admin()?`<button data-a="prc">공정 상태 정하기<small>이 세대의 전 공정을 대기, 작업중, 완료로 바꿉니다.</small></button>${can('opt')==='n'?'':`<button data-a="opt">옵션 정정<small>옵션표와 실제가 다를 때 이 세대만 바꿉니다.</small></button>`}${can('line')==='n'?'':`<button data-a="edit">체크 항목 편집<small>${esc(lnm(M.U[u][0]))} 전체 세대에 적용됩니다.</small></button>`}<button data-a="all">${s.st==='done'?'체크 모두 지우기':'체크 모두 채우기'}<small>도면 체크만 바뀝니다. 공정 완료는 따로 정합니다.</small></button>${master()?'':'<p class="note">위 세 가지는 마스터관리자 승인 후 반영됩니다.</p>'}`:''}</div><div class="row"><button data-x>닫기</button></div>`);
     m.onclick=async e=>{if(e.target.closest('[data-x]'))return closeSheet();const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;closeSheet();
       if(a==='raw'){cur.raw=!cur.raw;paintUnit();paintDoc()}
       if(a==='prc')Proc.unit(u);
@@ -236,10 +240,10 @@ const App=(()=>{
 
   /* ── 관리 ── */
   const bar=(a,b,n)=>`<span class="b"><i style="width:${a/n*100}%"></i><u style="width:${b/n*100}%"></u></span>`;
-  function vAdmin(){if(!admin())return location.hash='';const tabs=[['now','현황'],['proc','공정 골구도'],['req','승인'],['cfg','공정 설정'],['var','변화층'],['lin','인방 높이'],...(master()?[['usr','사용자']]:[]),['etc','도구']];if(!tabs.some(t=>t[0]===adTab))adTab='now';
+  function vAdmin(){if(!admin())return location.hash='';const tabs=[['now','현황'],['proc','공정 골구도'],['req','승인'],['cfg','공정 설정'],['var','변화층'],['lin','인방 높이'],...(master()?[['usr','사용자']]:[]),['perm','권한'],['etc','도구']];if(!tabs.some(t=>t[0]===adTab))adTab='now';
     app.innerHTML=`<header class="hm"><button id="bk" aria-label="뒤로">←</button><h1>관리 <small>${esc(Store.sess.name)} (${RN[Store.sess.role]})</small></h1>${net()}</header><div class="trs">${tabs.map(([k,n])=>`<button role="tab" data-t="${k}" aria-selected="${k===adTab}">${n}${k==='req'&&Store.rq?` <em>${Store.rq}</em>`:''}</button>`).join('')}</div>${adTab==='proc'?'<div class="ppage" id="ap"></div>':'<div class="scroll"><div class="pad" id="ap"></div></div>'}`;const on=$('.trs [aria-selected=true]');if(on)$('.trs').scrollLeft=on.offsetLeft-60;
     $('#bk').onclick=back;$('[data-net]').onclick=netInfo;document.querySelectorAll('.trs button').forEach(b=>b.onclick=()=>{adTab=b.dataset.t;vAdmin()});
-    ({now:aNow,proc:Proc.page,cfg:Proc.config,req:aReq,var:aVar,lin:aLin,usr:aUsr,etc:aEtc})[adTab]($('#ap'))}
+    ({now:aNow,perm:aPerm,proc:Proc.page,cfg:Proc.config,req:aReq,var:aVar,lin:aLin,usr:aUsr,etc:aEtc})[adTab]($('#ap'))}
   const dongs=()=>[...new Set(Object.keys(M.U).map(u=>u.split('-')[0]))],goBtns=el=>el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const [t,u]=b.dataset.go.split('|');trade=t;location.hash='u-'+u});
   function aNow(el){const day=new Date();day.setHours(0,0,0,0);const by={},memos=[],ks=M.trades.map(t=>t.id);for(const k in Store.all()){const [t,u]=k.split('|');if(!ks.includes(t)||!M.U[u])continue;const R=Store.rec(k);if(R.memo&&R.memo[0])memos.push(k);for(const i in R)if(!['memo','*','fin'].includes(i)&&R[i][0]&&R[i][1]>=+day){const q=R[i][2]+'|'+t,z=by[q]||(by[q]={n:0,u:new Set()});z.n++;z.u.add(u)}}
     el.innerHTML=Proc.board()+`
@@ -266,7 +270,7 @@ const App=(()=>{
     el.onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;const [lb]=L[b.dataset.e],c=R[lb]&&R[lb][0];const f=sheet(`<h2>${esc(lb)}</h2><label for="lv">허리먹 + (mm)</label><input id="lv" type="number" inputmode="numeric" value="${c??''}"><p class="err"></p><div class="row"><button data-n>취소</button><button class="pri" data-y>다음</button></div>`);$('[data-n]',f).onclick=closeSheet;
       $('[data-y]',f).onclick=async()=>{const v=$('#lv').value.trim();if(v!==''&&!(+v>0&&+v<=2000)){$('.err',f).textContent='1~2,000 사이 숫자로 적어 주세요';return}closeSheet();if(await change(`${lb} 인방 높이 ${v===''?'지우기':'허리먹 +'+v}`,'현장 전체의 같은 문에 적용합니다.',[{k:'lin|all',i:lb,v:v===''?'':+v}])&&adTab==='lin'&&$('#ap'))aLin($('#ap'))}}}
   function aEtc(el){const ds=dongs();el.innerHTML=`<h2 class="t">층 범위로 공정 입력</h2><div class="box"><p style="margin:0">골구도에서 끌어 칠하는 대신 층 번호로 한 번에 넣습니다.</p><div class="g3"><div><label for="bt">공정</label><select id="bt">${Proc.procs().map(t=>`<option value="${t.id}" ${t.id===trade?'selected':''}>${esc(t.n)}</option>`).join('')}</select></div><div><label for="bs">상태</label><select id="bs"><option value="2">완료</option><option value="1">작업중</option><option value="0">대기</option></select></div><div><label for="by">날짜</label><select id="by"><option value="">날짜 모름</option><option value="t">오늘</option></select></div></div><div class="g3"><div><label for="bd">동</label><select id="bd">${ds.map(d=>`<option>${d}</option>`).join('')}</select></div><div><label for="b1">시작 층</label><input id="b1" type="number" inputmode="numeric" min="1"></div><div><label for="b2">끝 층</label><input id="b2" type="number" inputmode="numeric" min="1"></div></div><button class="pri" id="bg" style="margin-top:12px">입력</button></div>
-      ${master()&&Store.api?'<div id="up"></div>':''}
+      ${can('data')==='y'&&Store.api?'<div id="up"></div>':''}
       <h2 class="t">현황 내보내기</h2><div class="box"><p style="margin:0 0 10px">세대별 공정 상태와 날짜, 작업팀 체크율을 표로 복사해 엑셀에 바로 붙여넣습니다.</p><button id="cp">표 복사</button></div>`;
     $('#bg').onclick=async()=>{const d=$('#bd').value,a=+$('#b1').value,b=+$('#b2').value;if(!a||!b||a>b)return toast('층 범위를 확인해 주세요');const us=unitsOf(d).filter(u=>fl(u)>=a&&fl(u)<=b);if(!us.length)return toast('그 층에 세대가 없습니다');await Proc.setAt(us,$('#bt').value,+$('#bs').value,$('#by').value==='t'?null:'')};
     if($('#up'))aUp($('#up'));
@@ -284,6 +288,10 @@ const App=(()=>{
         if(mf){await Store.call('dataPut',{name:'meta.json',text:await mf.text()});upSent.clear();const first=!M;await loadMeta(true);if(first){toast('도면을 올렸습니다',3000);render()}else say(`올렸습니다. 새 자료: ${M.rev} (바뀐 도면 ${P.length}장)`);fill()}
         else say(`도면 ${P.length}장을 올렸습니다. meta.json까지 올려야 적용됩니다.`)
       }catch(x){say(x.message,true)}inp.disabled=false;inp.value=''}}
+  function aPerm(el){const P=perms(),m=master(),T={y:'바로 가능',r:'승인 필요',n:'불가'};
+    el.innerHTML=`<h2 class="t">일반관리자 권한</h2><p>${m?'누르면 바로 바뀌고, 모든 일반관리자에게 똑같이 적용됩니다. \'승인 필요\'는 일반관리자가 사유를 적어 요청하고 마스터가 승인해야 반영됩니다.':'마스터관리자가 정한 내 권한입니다.'}</p><div class="box">${PERM.map(([id,n,d])=>`<div class="pm"><div><b>${n}</b><small>${d}</small></div>${m?`<span class="sg" data-pm="${id}">${(id==='data'?['y','n']:['y','r','n']).map(v=>`<button data-v="${v}" aria-pressed="${P[id]===v}">${T[v]}</button>`).join('')}</span>`:`<b class="pv ${P[id]}">${T[P[id]]}</b>`}</div>`).join('')}</div>
+      <p class="note">도면 보기, 체크, 메모는 모든 사용자가 할 수 있습니다. 사용자 추가, 비밀번호 변경, 요청 승인, 이 권한 설정은 마스터관리자만 할 수 있습니다.</p>${m?'<div class="row1"><button data-def>처음 설정으로</button></div>':''}`;
+    if(m)el.onclick=e=>{const b=e.target.closest('[data-v]'),q=perms();if(b)q[b.closest('[data-pm]').dataset.pm]=b.dataset.v;else if(e.target.closest('[data-def]'))PERM.forEach(p=>q[p[0]]=p[3]);else return;Store.put('cfg|site','perm',JSON.stringify(q));toast(b?`${PERM.find(p=>p[0]===b.closest('[data-pm]').dataset.pm)[1]}: ${T[b.dataset.v]}`:'처음 설정으로 되돌렸습니다');aPerm(el)}}
   async function aUsr(el){el.innerHTML='<p>불러오는 중…</p>';let r;try{r=await Store.call('users')}catch(e){el.innerHTML=`<p>사용자 목록은 통신이 될 때 볼 수 있습니다. (${esc(e.message)})</p>`;return}if(!el.isConnected)return;
     el.innerHTML=`<h2 class="t">사용자와 비밀번호</h2><p>비밀번호와 권한은 마스터관리자만 바꿀 수 있습니다.</p><div class="box"><table><tr><th>이름</th><th>권한</th><th>상태</th><th></th></tr>${r.users.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${RN[x.role]}</td><td>${x.on?'사용':'중지'}</td><td class="n"><button data-e="${i}">수정</button></td></tr>`).join('')}</table><button class="pri" data-e="new" style="margin-top:12px">사용자 추가</button></div>${Store.api?'':'<p class="note">체험 모드의 작업자는 비밀번호 없이 이름만 적고 들어갑니다.</p>'}`;
     el.onclick=e=>{const b=e.target.closest('[data-e]');if(!b)return;const x=r.users[b.dataset.e]||{name:'',role:'admin',on:true},nw=b.dataset.e==='new';
@@ -297,9 +305,10 @@ const App=(()=>{
   let rt;Store.on(k=>{if(!k||/^line\|/.test(k))cache.clear();paintNet();if(!M||!Store.sess)return;
     if(cur&&V&&!V.swiping&&!cur.edit&&pid(cur.u)){if(!k||k.endsWith('|'+cur.u)||/^(line|lin|var)/.test(k)){const a=active(cur.u).join();paintUnit();if(cur.ac!==undefined&&cur.ac!==a)paintDoc();cur.ac=a}}
     else{clearTimeout(rt);rt=setTimeout(repaint,60)}});
+  let lastPerm;
   // 끌어서 칠하는 중에는 화면을 다시 그리지 않는다
-  function repaint(){if(cur)return;if(Proc.dragging()){rt=setTimeout(repaint,300);return}if($('.hbox'))paintGrid();else if($('.ppage'))Proc.page($('#ap'));else if(adTab==='now'&&$('#ap')){const s=$('.scroll'),y=s.scrollTop;aNow($('#ap'));s.scrollTop=y}}
-  Proc=window.Proc({esc,dongs:()=>dongs(),unitsOf,fl,nm,M:()=>M,TR,work:status,std,rules,isPH,master,change,toast,sheet,closeSheet,time,open:u=>{if(location.hash==='#u-'+u)return;location.hash='u-'+u}});
+  function repaint(){if(cur)return;if(Proc.dragging()){rt=setTimeout(repaint,300);return}const q=JSON.stringify(perms()),ch=lastPerm!==undefined&&lastPerm!==q;lastPerm=q;if(ch&&!master()&&$('#sheet').hidden)return render();if($('.hbox'))paintGrid();else if($('.ppage'))Proc.page($('#ap'));else if(adTab==='now'&&$('#ap')){const s=$('.scroll'),y=s.scrollTop;aNow($('#ap'));s.scrollTop=y}}
+  Proc=window.Proc({esc,dongs:()=>dongs(),unitsOf,fl,nm,M:()=>M,TR,work:status,std,rules,isPH,master,can,change,toast,sheet,closeSheet,time,open:u=>{if(location.hash==='#u-'+u)return;location.hash='u-'+u}});
   async function boot(){await Store.init();dong=await Store.get('dong')||'101';trade=await Store.get('trade')||'muk';
     if(!Store.api||Store.sess)try{await loadMeta()}catch(e){if(e.code==='auth')await Store.logout();else if(!Store.api){app.innerHTML=`<p class="boot">${esc(e.message)}</p>`;return}}
     if(M&&!TR(trade))trade=M.trades[0].id;
