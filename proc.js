@@ -53,7 +53,7 @@ window.Proc=C=>{
     const U=usedMap(),vr=o.mode==='one'?C.rules().filter(r=>!r.tr||!r.tr.length||r.tr.includes(o.p)):[],sl=o.ps?slots(o.ps.length,ch>=11):null,cells=[];let h='';
     const cnt={};
     ds.forEach((d,k)=>{for(const u of C.unitsOf(d)){const no=+u.split('-')[1],f=C.fl(u),i=no%100,ph=C.isPH(u),c={u,x:X[k]+(i-1)*cw,y:Y(f),w:cw*(ph?2:1)-(cw<14?1:2),h:ch-(ch<9?1:2)};let b='#fff',cl='',sub='',ttl=C.nm(u);
-      if(o.mode==='def'){const n=o.n[u]||0;cl=n?n>2?'df3':'df':'';b='';sub=n?`하자 ${n}건`:'';ttl+=n?` 하자 ${n}건`:''}
+      if(o.mode==='def'){const n=o.n[u]||0;cl=n?o.cls(u,n):'';b='';sub=n?`${o.lb} ${n}건`:'';ttl+=n?` ${o.lb} ${n}건`:''}
       else if(o.mode==='over'){const ss=o.ps.map(p=>st(u,p.id).s);b=bg(o.ps,ss,sl);ttl+=o.ps.map((p,j)=>` · ${p.n} ${ST[ss[j]]}`).join('')}
       else if(o.mode==='period'){const ss=o.ps.map(p=>{const q=st(u,p.id);return q.s===2&&q.d&&q.d>=o.per[0]&&q.d<=o.per[1]?2:0});b=bg(o.ps,ss,sl);if(!ss.some(Boolean)&&o.ps.some(p=>st(u,p.id).s===2))b='#dfe3e7'}
       else{const q=st(u,o.p);cl=q.s===2?'done':q.s===1?'ing':'';if(q.s===2)ttl+=` 완료 ${md(q.d)}`;else ttl+=' '+ST[q.s];

@@ -259,3 +259,12 @@ header.hm h1 small{display:inline;margin-left:4px}header.hm #bk~h1{flex:1;displa
 #toast{z-index:50}
 .dt em{background:none;color:var(--ink2);padding:0;font-weight:600}.dt em.nok{color:var(--bad)}.dt em.okc{color:#137a39}
 .warn:has(.dfb:only-child){padding-top:4px;padding-bottom:4px}.dfb{margin:2px 0}.grps{padding-top:8px}
+
+/* 하자 최종 확인 */
+.wtc{color:#8a5a00;font-weight:600}.dt em.wtc{color:#8a5a00}.dcard .rj{color:var(--bad);font-size:14.5px;margin:6px 0 0}.cf{color:#137a39;font-weight:600;margin:8px 0}
+.ds{font-size:16px;margin:16px 0 8px}.ds b{color:var(--ink2);font-weight:600}
+.ar b.dw{background:#ffe9a8;border-color:#c79a1a;color:#4a3500}.ar b.dw .dn{background:#8a5a00}.ar b.dp{background:#cdebd3;border-color:#4f9a63;color:#0d4120}.ar b.dp .dn{background:#137a39}
+.dk .k0{background:#ffd3cc;border-color:#d9574a}.dk .k1{background:#ffe9a8;border-color:#c79a1a}.dk .kp{background:#cdebd3;border-color:#4f9a63}
+/* 로그아웃 */
+.net svg{display:none}header.hm .lo{flex:none;font-size:14px;white-space:nowrap}
+@media(max-width:560px){header.hm:has(.quick) .lo{display:none}header.hm:has(.quick) .net{position:relative;padding:4px 5px;border:1px solid #50565e;border-radius:9px;min-width:38px}header.hm:has(.quick) .net svg{display:block;margin:auto}header.hm:has(.quick) .net b{position:absolute;right:2px;top:2px;width:10px;height:10px;border:2px solid var(--ink);box-sizing:content-box}header.hm .lo{padding:4px 8px;font-size:13.5px}}

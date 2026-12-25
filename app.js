@@ -4,7 +4,7 @@ const App=(()=>{
   let M=null,trade='muk',dong='101',V=null,cur=null,metaVer='',adTab='now',Proc=null,Def=null,eye=0;
   const master=()=>Store.sess&&Store.sess.role==='master',admin=()=>Store.sess&&(Store.sess.role==='admin'||master());
   /* 일반관리자 권한: y 바로 가능, r 마스터 승인 필요, n 불가 (기록 cfg|site 의 perm) */
-  const PERM=[['prog','공정 상태 입력','작업중·완료·대기를 골구도에 넣기','y'],['undo','공정 완료 되돌리기','완료를 작업중이나 대기로 바꾸기 (본인이 10분 안에 넣은 것은 제외)','r'],['cfg','공정 설정','공정 추가, 순서, 색, 선행 공정','r'],['fin','끝난 체크 풀기','모두 체크한 세대의 체크를 풀기','r'],['opt','옵션 정정','세대의 도면 옵션 바꾸기','r'],['line','체크 항목 편집','라인 전체의 체크 대상 빼기·넣기','r'],['lin','인방 높이','문별 인방 높이 입력','r'],['var','변화층','변화층 등록·수정·삭제','r'],['def','하자 수정·삭제·재접수','남이 접수한 하자를 고치거나 지우고, 처리한 하자를 다시 열기 (접수와 처리는 누구나 가능)','y'],['data','도면 자료 올리기','새 도면으로 바꾸기','n']],TWO=['def','data'];
+  const PERM=[['prog','공정 상태 입력','작업중·완료·대기를 골구도에 넣기','y'],['undo','공정 완료 되돌리기','완료를 작업중이나 대기로 바꾸기 (본인이 10분 안에 넣은 것은 제외)','r'],['cfg','공정 설정','공정 추가, 순서, 색, 선행 공정','r'],['fin','끝난 체크 풀기','모두 체크한 세대의 체크를 풀기','r'],['opt','옵션 정정','세대의 도면 옵션 바꾸기','r'],['line','체크 항목 편집','라인 전체의 체크 대상 빼기·넣기','r'],['lin','인방 높이','문별 인방 높이 입력','r'],['var','변화층','변화층 등록·수정·삭제','r'],['def','하자 수정·삭제·재접수','남이 접수한 하자를 고치거나 지우고, 처리한 하자를 다시 열기 (접수와 처리 사진 올리기는 누구나 가능)','y'],['dok','하자 최종 확인','처리 사진을 보고 최종 완료하거나 재처리로 돌려보내기','y'],['data','도면 자료 올리기','새 도면으로 바꾸기','n']],TWO=['def','dok','data'];
   // 기본 권한(새로 등록할 때 받는 것)과 개인 권한. 개인 권한은 서버가 로그인과 동기화 때 알려 준다
   const permFix=(s,b)=>Object.fromEntries(PERM.map(p=>[p[0],s&&/^[yrn]$/.test(s[p[0]])?s[p[0]]:b?b[p[0]]:p[3]]));
   const permDef=()=>{let s={};try{s=JSON.parse((Store.rec('cfg|site').perm||[])[0]||'{}')}catch(e){}return permFix(s)},perms=()=>permFix(Store.sess&&Store.sess.perm,permDef());
@@ -91,18 +91,23 @@ const App=(()=>{
   const linTag=x=>x?'허리먹 +'+Number(x.v).toLocaleString():'인방 협의 필요';
 
   /* ── 화면 ── */
-  const net=()=>{if(!Store.api)return'<button class="net" data-net><b></b>체험 모드</button>';const q=Store.pending;
+  const ME='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 4-7 8-7s7 2 8 7"/></svg>';
+  const net=()=>net0().replace('data-net>','data-net title="내 계정과 저장 상태">'+ME);
+  const net0=()=>{if(!Store.api)return'<button class="net" data-net><b></b>체험 모드</button>';const q=Store.pending;
     return Store.err||(!Store.online&&!Store.busy)?`<button class="net off" data-net><b></b>${q?'전송 대기 '+q:Store.err?'확인 필요':'오프라인'}</button>`:q||Store.busy?`<button class="net wait" data-net><b></b>보내는 중</button>`:'<button class="net" data-net><b></b>저장됨</button>'};
+  const out=()=>'<button class="lo" data-lo>로그아웃</button>';
+  async function doOut(){const w=Store.pending;if(!await ask(w?'보내지 않은 기록이 있습니다':'로그아웃할까요?',w?`기록 ${w}건은 이 기기에 남지만, 같은 기기에서 다시 로그인해야 전송됩니다.`:Store.api?'다시 들어오려면 통신이 되는 곳에서 이름과 비밀번호를 넣어야 합니다.':'기록은 이 기기에 남습니다.','로그아웃',!!w))return;await Store.logout();location.hash='';render()}
+  document.addEventListener('click',e=>{if(e.target.closest('[data-lo]')){closeSheet();doOut()}});
   const paintNet=()=>{const e=$('[data-net]');if(e){e.outerHTML=net();$('[data-net]').onclick=netInfo}};
   /* 큰 메뉴. 새 기능은 여기에 한 칸을 더하고, 그 안의 작은 탭은 TABS 에 더한다 */
-  const NAV=()=>[['','도면'],...(admin()?[['proc','공정']]:[]),['def','하자',Def.open().length],...(admin()?[['admin','관리',master()?Store.rq:0]]:[])];
+  const NAV=()=>[['','도면'],...(admin()?[['proc','공정']]:[]),['def','하자',Def.todo()],...(admin()?[['admin','관리',master()?Store.rq:0]]:[])];
   const nav=on=>`<nav class="nav" aria-label="메뉴">${NAV().map(([k,n,c])=>`<a href="#${k}" ${k===on?'aria-current="page"':''}>${n}${c?`<em>${c>99?'99+':c}</em>`:''}</a>`).join('')}</nav>`;
   const paintNav=()=>{const e=$('.nav');if(e){const h=nav((e.querySelector('[aria-current]')||{getAttribute:()=>'#'}).getAttribute('href').slice(1));if(e.outerHTML!==h)e.outerHTML=h}};
-  function netInfo(){sheet(`<h2>저장 상태</h2>${Store.api&&dlText()?`<p>${esc(dlText())}</p>`:''}<p>${Store.api?(Store.pending?`이 기기에 저장된 기록 ${Store.pending}건이 전송을 기다리고 있습니다. 통신이 되면 자동으로 보냅니다.`:'모든 기록이 서버에 저장되었습니다.'):'체험 모드입니다. 체크한 내용은 이 기기에만 저장되고 다른 사람과 공유되지 않습니다.'}</p>${Store.err?`<p class="err">${esc(Store.err)}</p>`:''}
+  function netInfo(){sheet(`<h2>내 계정과 저장 상태</h2>${Store.api&&dlText()?`<p>${esc(dlText())}</p>`:''}<p>${Store.api?(Store.pending?`이 기기에 저장된 기록 ${Store.pending}건이 전송을 기다리고 있습니다. 통신이 되면 자동으로 보냅니다.`:'모든 기록이 서버에 저장되었습니다.'):'체험 모드입니다. 체크한 내용은 이 기기에만 저장되고 다른 사람과 공유되지 않습니다.'}</p>${Store.err?`<p class="err">${esc(Store.err)}</p>`:''}
     <dl><dt>사용자</dt><dd>${esc(Store.sess.name)} (${RN[Store.sess.role]})</dd><dt>도면</dt><dd>${esc(M.src.dwg)}</dd><dt>옵션표</dt><dd>${esc(M.src.opt)}</dd><dt>자료 생성</dt><dd>${esc(M.rev)}</dd></dl>
-    <div class="row">${Store.api?'<button class="pri" id="sy">지금 보내기</button>':''}<button id="lo">로그아웃</button></div>`);
+    <div class="row">${Store.api?'<button class="pri" id="sy">지금 보내기</button>':''}<button data-lo>로그아웃</button></div>`);
     if($('#sy'))$('#sy').onclick=()=>{closeSheet();Store.sync()};
-    $('#lo').onclick=async()=>{if(Store.pending){closeSheet();if(!await ask('보내지 않은 기록이 있습니다','로그아웃해도 기록은 이 기기에 남지만, 같은 기기에서 다시 로그인해야 전송됩니다.','로그아웃',true))return}closeSheet();await Store.logout();location.hash='';render()}}
+  }
 
   const pinIn=(id,l,ac='current-password')=>`<label for="${id}">${l}</label><input id="${id}" type="password" autocapitalize="off" autocomplete="${ac}" maxlength="20" required>`;
   function vLogin(){const site=esc(M?M.site:'');
@@ -119,7 +124,7 @@ const App=(()=>{
   const isPH=u=>!!M.U[u]&&(M.U[u][0]+'').endsWith('PH');
   function vHome(){
     const ds=dongs();if(!ds.includes(dong)&&dong!=='all')dong=ds[0];const vr=rules().filter(r=>(dong==='all'||!r.d||r.d===+dong)&&(!r.tr||!r.tr.length||r.tr.includes(trade)));
-    app.innerHTML=`<header class="hm">${nav('')}<form class="quick"><input id="q" inputmode="numeric" enterkeyhint="go" placeholder="${dong==='all'?'동호 1011503':'호수 1503'}" aria-label="호수 바로가기"><button>열기</button></form>${net()}</header>
+    app.innerHTML=`<header class="hm">${nav('')}<form class="quick"><input id="q" inputmode="numeric" enterkeyhint="go" placeholder="${dong==='all'?'동호 1011503':'호수 1503'}" aria-label="호수 바로가기"><button>열기</button></form>${net()}${out()}</header>
       <div class="trs" role="tablist" aria-label="공종">${M.trades.map(t=>`<button role="tab" data-t="${t.id}" aria-selected="${t.id===trade}">${esc(t.name)}</button>`).join('')}</div>
       <div class="dongs" role="tablist" aria-label="동"><button role="tab" data-d="all" aria-selected="${dong==='all'}">전체<small></small></button>${ds.map(d=>`<button role="tab" data-d="${d}" aria-selected="${d===dong}">${d}<small></small></button>`).join('')}</div>
       <div class="key"><span><i style="background:var(--okbg)"></i>완료 <b></b></span><span><i style="background:var(--ing)"></i>작업중 <b></b></span><span><i style="background:#fff"></i>대기 <b></b></span><span><i class="kw"></i>작업팀 체크</span>${vr.length?'<span><i class="kv"></i>변화층</span>':''}${dong==='all'?'':'<span><i class="d"></i>옵션</span>'}</div>
@@ -172,7 +177,7 @@ const App=(()=>{
     const c=active(u),memo=R.memo&&R.memo[0],all=std(u),no=all.filter(k=>!c.includes(k));$('.chips').innerHTML=(c.length?c.map(x=>`<span>${esc(M.optName[x])}</span>`).join(''):'<span class="base">기본형</span>')+no.map(x=>`<span class="base">${esc(M.optName[x])} (이 도면에 상세 없음)</span>`).join('')+(cur.raw?'<span class="base">옵션 그림 끔</span>':'');
     $('.grps').innerHTML=G.length>1?`<button aria-pressed="${!cur.grp}" data-g="">${cur.vw&&cur.vw[cur.vi].g?'이 도면':'전체'}</button>`+G.map(([k,n],i)=>{const A=L.filter(l=>l.on&&k.includes(l.c)),q=A.filter(l=>checked(R,l.id)).length;return A.length?`<button data-g="${k}" aria-pressed="${cur.grp===k}"><i style="background:${COL[i]}"></i>${esc(n)} <small>${q}/${A.length}</small></button>`:''}).join(''):'';
     document.querySelectorAll('.grps button').forEach(b=>b.onclick=async()=>{const g=b.dataset.g||null;if(g)await viewFor(g);cur.grp=g;paintUnit()});
-    const w=[...vars(u).map(r=>`변화층 · ${r.t}: ${r.x}`),...(trade==='cei'&&M.U[u][5]&&!/[LB][23]/.test(combo(u))?[M.U[u][5]]:[]),...(memo?['메모: '+memo]:[])];$('.warn').hidden=!w.length;const df=Def.open(u);if(df.length)$('.warn').hidden=false;$('.warn').innerHTML=w.map(x=>`<div>${esc(x)}</div>`).join('')+(df.length?`<button class="dfb">처리할 하자 ${df.length}건 보기</button>`:'');if(df.length)$('.dfb').onclick=()=>Def.unit(u)}
+    const w=[...vars(u).map(r=>`변화층 · ${r.t}: ${r.x}`),...(trade==='cei'&&M.U[u][5]&&!/[LB][23]/.test(combo(u))?[M.U[u][5]]:[]),...(memo?['메모: '+memo]:[])];$('.warn').hidden=!w.length;const df=Def.left(u);if(df.length)$('.warn').hidden=false;$('.warn').innerHTML=w.map(x=>`<div>${esc(x)}</div>`).join('')+(df.length?`<button class="dfb">잔여 하자 ${df.length}건 보기</button>`:'');if(df.length)$('.dfb').onclick=()=>Def.unit(u)}
   function paintTools(){const T=$('.tools');if(cur.edit){T.innerHTML='<button class="pri edit" style="grid-column:span 4">편집 끝내기<small style="color:#dbe8fb">뺄 항목을 누르면 회색 점선이 됩니다</small></button>';$('button',T).onclick=editEnd;return}
     const mk=trade==='muk';
     T.innerHTML=(mk?`<button id="m1" aria-pressed="${cur.mode==='wall'}">${cur.mode==='wall'?'벽 단위':'한 줄씩'}<small>누르면 전환</small></button>`:'')+`<button id="m0">일괄 체크<small>전체·종류별</small></button><button id="m2" aria-pressed="${cur.swipe}">쓸어서 체크<small>${cur.swipe?'켜짐':'꺼짐'}</small></button><button id="m3">남은 곳<small>찾아가기</small></button><button id="m4">되돌리기<small>방금 체크</small></button>`;
@@ -223,7 +228,7 @@ const App=(()=>{
 
   function unitMenu(){const u=cur.u,s=status(u),I=M.U[u][3],D=M.K[pid(u)];
     const m=sheet(`<h2>${nm(u)} <span style="font-weight:500">${esc(M.U[u][1])}</span></h2><dl><dt>도면 적용 옵션</dt><dd>${esc(optText(u,trade==='cei'))}${Store.rec('opt|'+u).o&&Store.rec('opt|'+u).o[0]!==null?' (정정됨)':''}</dd><dt>계약 옵션 전체</dt><dd>${I.length?I.map(i=>esc(M.N[i])).join(', '):'없음'}</dd></dl>
-      <div class="menu">${trade==='stl'?'<button data-a="lin">인방 높이표<small>이 세대의 문별 인방 높이를 봅니다.</small></button>':''}<button data-a="def">하자 접수·확인${Def.open(u).length?` (${Def.open(u).length}건)`:''}<small>이 세대의 하자를 사진과 함께 접수하고 처리합니다.</small></button><button data-a="memo">메모 남기기<small>도면과 현장이 다를 때 적어 두면 모두에게 보입니다.</small></button><button data-a="log">작업 기록 보기</button>${D.O.length?`<button data-a="raw">${cur.raw?'옵션 그림 다시 켜기':'기본형 도면으로 비교'}<small>그림만 바뀌고 체크 항목은 그대로입니다.</small></button>`:''}
+      <div class="menu">${trade==='stl'?'<button data-a="lin">인방 높이표<small>이 세대의 문별 인방 높이를 봅니다.</small></button>':''}<button data-a="def">하자 접수·확인${Def.left(u).length?` (${Def.left(u).length}건)`:''}<small>이 세대의 하자를 사진과 함께 접수하고 처리합니다.</small></button><button data-a="memo">메모 남기기<small>도면과 현장이 다를 때 적어 두면 모두에게 보입니다.</small></button><button data-a="log">작업 기록 보기</button>${D.O.length?`<button data-a="raw">${cur.raw?'옵션 그림 다시 켜기':'기본형 도면으로 비교'}<small>그림만 바뀌고 체크 항목은 그대로입니다.</small></button>`:''}
       ${admin()?`<button data-a="prc">공정 상태 정하기<small>이 세대의 전 공정을 대기, 작업중, 완료로 바꿉니다.</small></button>${can('opt')==='n'?'':`<button data-a="opt">옵션 정정<small>옵션표와 실제가 다를 때 이 세대만 바꿉니다.</small></button>`}${can('line')==='n'?'':`<button data-a="edit">체크 항목 편집<small>${esc(lnm(M.U[u][0]))} 전체 세대에 적용됩니다.</small></button>`}${can('fin')!=='n'&&s.d?'<button data-a="all">체크 모두 지우기<small>도면 체크만 바뀝니다. 공정 완료는 따로 정합니다.</small></button>':''}${master()?'':'<p class="note">권한이 \'승인 필요\'인 것은 마스터관리자 승인 후 반영됩니다.</p>'}`:''}</div><div class="row"><button data-x>닫기</button></div>`);
     m.onclick=async e=>{if(e.target.closest('[data-x]'))return closeSheet();const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;closeSheet();
       if(a==='raw'){cur.raw=!cur.raw;paintUnit();paintDoc()}
@@ -252,17 +257,17 @@ const App=(()=>{
   const bar=(a,b,n)=>`<span class="b"><i style="width:${a/n*100}%"></i><u style="width:${b/n*100}%"></u></span>`;
   /* 큰 메뉴 안의 작은 탭: [이름, 제목, 그리는 함수, 화면을 꽉 채우는지] */
   const TABS=()=>({proc:[['now','현황',aNow],['map','공정 골구도',Proc.page,1],['bulk','층 범위 입력',aBulk],['out','내보내기',aOut]],
-    def:[['todo','처리할 하자',el=>Def.list(el,false)],['dmap','하자 골구도',Def.map,1],['past','지난 하자',el=>Def.list(el,true)]]});
+    def:[['todo','처리할 하자',el=>Def.list(el,0),,Def.at(0).length],['wait','확인 대기',el=>Def.list(el,1),,Def.at(1).length],['past','지난 하자',el=>Def.list(el,2)],['dmap','하자 골구도',Def.map,1]]});
   /* 관리: 갈래별 목록에서 골라 들어간다 */
   const ADMIN=()=>[['사람과 권한',[['req','승인 요청','일반관리자가 올린 중대한 변경을 승인하거나 반려합니다',aReq,Store.rq],...(master()?[['usr','사용자','등록, 비밀번호, 개인별 권한, 삭제',aUsr],['perm','일반관리자 기본 권한','새로 등록할 때 받는 권한과 일괄 변경',aPerm]]:[['perm','내 권한','마스터관리자가 정한 내 권한을 봅니다',aPerm]])]],
     ['현장 기준',[['cfg','공정 설정','공정 추가, 순서, 색, 선행 공정',Proc.config],['var','변화층','층에 따라 시공이 달라지는 곳',aVar],['lin','인방 높이','문별 인방 높이',aLin]]],
     ...(can('data')==='y'&&Store.api?[['도면',[['data','도면 자료 올리기','새 도면으로 바꾸면 모든 기기에 반영됩니다',aUp]]]]:[])];
   let secTab={proc:'now',def:'todo'};
   function vSec(k){const T=TABS()[k];let t=T.find(x=>x[0]===secTab[k])||T[0];adTab=t[0];
-    app.innerHTML=`<header class="hm">${nav(k)}<span class="sp"></span>${net()}</header><div class="trs" role="tablist">${T.map(([i,n])=>`<button role="tab" data-t="${i}" aria-selected="${i===t[0]}">${n}</button>`).join('')}</div>${t[3]?'<div class="ppage" id="ap"></div>':'<div class="scroll"><div class="pad" id="ap"></div></div>'}`;
+    app.innerHTML=`<header class="hm">${nav(k)}<span class="sp"></span>${net()}${out()}</header><div class="trs" role="tablist">${T.map(([i,n,,,c])=>`<button role="tab" data-t="${i}" aria-selected="${i===t[0]}">${n}${c?` ${c}`:''}</button>`).join('')}</div>${t[3]?'<div class="ppage" id="ap"></div>':'<div class="scroll"><div class="pad" id="ap"></div></div>'}`;
     $('[data-net]').onclick=netInfo;document.querySelectorAll('.trs button').forEach(b=>b.onclick=()=>{secTab[k]=b.dataset.t;Proc.brush=null;vSec(k)});t[2]($('#ap'))}
   function vAdmin(id){const G=ADMIN();if(!id&&innerWidth>760)id=G[0][1][0][0];const t=G.flatMap(g=>g[1]).find(x=>x[0]===id);adTab=t?id:'menu';
-    app.innerHTML=`<header class="hm">${nav('admin')}<span class="sp"></span>${net()}</header><div class="adm${t?' in':''}"><aside>${G.map(([g,L])=>`<h2>${g}</h2>${L.map(([i,n,d,,c])=>`<a href="#admin/${i}" ${i===id?'aria-current="page"':''}><b>${n}${c?` <em>${c}</em>`:''}</b><small>${d}</small></a>`).join('')}`).join('')}</aside><div class="scroll"><div class="pad">${t?'<a class="up" href="#admin">← 관리 목록</a>':''}<div id="ap">${t?'':'<p class="none">왼쪽에서 항목을 고르세요.</p>'}</div></div></div></div>`;
+    app.innerHTML=`<header class="hm">${nav('admin')}<span class="sp"></span>${net()}${out()}</header><div class="adm${t?' in':''}"><aside>${G.map(([g,L])=>`<h2>${g}</h2>${L.map(([i,n,d,,c])=>`<a href="#admin/${i}" ${i===id?'aria-current="page"':''}><b>${n}${c?` <em>${c}</em>`:''}</b><small>${d}</small></a>`).join('')}`).join('')}</aside><div class="scroll"><div class="pad">${t?'<a class="up" href="#admin">← 관리 목록</a>':''}<div id="ap">${t?'':'<p class="none">왼쪽에서 항목을 고르세요.</p>'}</div></div></div></div>`;
     $('[data-net]').onclick=netInfo;if(t)t[3]($('#ap'))}
   const dongs=()=>[...new Set(Object.keys(M.U).map(u=>u.split('-')[0]))],goBtns=el=>el.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{const [t,u]=b.dataset.go.split('|');trade=t;location.hash='u-'+u});
   function aNow(el){const day=new Date();day.setHours(0,0,0,0);const by={},memos=[],ks=M.trades.map(t=>t.id);for(const k in Store.all()){const [t,u]=k.split('|');if(!ks.includes(t)||!M.U[u])continue;const R=Store.rec(k);if(R.memo&&R.memo[0])memos.push(k);for(const i in R)if(!['memo','*','fin'].includes(i)&&R[i][0]&&R[i][1]>=+day){const q=R[i][2]+'|'+t,z=by[q]||(by[q]={n:0,u:new Set()});z.n++;z.u.add(u)}}
@@ -309,7 +314,7 @@ const App=(()=>{
   const PT={y:'바로 가능',r:'승인 필요',n:'불가'};
   const permRows=(P,edit)=>PERM.map(([id,n,d])=>`<div class="pm"><div><b>${n}</b><small>${d}</small></div>${edit?`<span class="sg" data-pm="${id}">${(TWO.includes(id)?['y','n']:['y','r','n']).map(v=>`<button data-v="${v}" aria-pressed="${P[id]===v}">${PT[v]}</button>`).join('')}</span>`:`<b class="pv ${P[id]}">${PT[P[id]]}</b>`}</div>`).join('');
   const permTap=(root,P)=>e=>{const b=e.target.closest('[data-v]');if(!b)return false;const g=b.closest('[data-pm]');P[g.dataset.pm]=b.dataset.v;g.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));return true};
-  async function aPerm(el){if(!master()){el.innerHTML=`<h2 class="t">내 권한</h2><p>마스터관리자가 정한 내 권한입니다.</p><div class="box">${permRows(perms())}</div><p class="note">도면 보기, 체크, 메모, 하자 접수와 처리는 모든 사용자가 할 수 있습니다.</p>`;return}
+  async function aPerm(el){if(!master()){el.innerHTML=`<h2 class="t">내 권한</h2><p>마스터관리자가 정한 내 권한입니다.</p><div class="box">${permRows(perms())}</div><p class="note">도면 보기, 체크, 메모, 하자 접수와 처리 사진 올리기는 모든 사용자가 할 수 있습니다.</p>`;return}
     const P=permDef(),was=JSON.stringify(P);
     el.innerHTML=`<h2 class="t">일반관리자 기본 권한</h2><p>일반관리자를 새로 등록하면 이 권한을 받습니다. 이미 등록한 사람은 그대로이고, 사람마다 다르게 하려면 <a href="#admin/usr">사용자</a>에서 바꾸세요.</p><div class="box">${permRows(P,1)}</div><div class="row1 two"><button data-def>처음 설정으로</button><button class="pri" data-sv disabled>기본 권한 저장</button></div>
       <h2 class="t">지금 일반관리자 한꺼번에 바꾸기</h2><div class="box"><p style="margin:0 0 10px">위 표의 권한을 지금 등록된 일반관리자 모두에게 적용합니다. 따로 정해 둔 개인별 권한도 덮어씁니다.</p><button data-all>모든 일반관리자에게 적용</button></div>
@@ -343,7 +348,8 @@ const App=(()=>{
     else{clearTimeout(rt);rt=setTimeout(repaint,60)}});
   let lastPerm,lastDef='';
   // 끌어서 칠하는 중에는 화면을 다시 그리지 않는다
-  function repaint(){if(cur)return;if(Proc.dragging()){rt=setTimeout(repaint,300);return}const q=JSON.stringify(perms()),ch=lastPerm!==undefined&&lastPerm!==q;lastPerm=q;if(ch&&!master()&&$('#sheet').hidden)return render();if($('.hbox'))paintGrid();else if($('.ppage'))(adTab==='dmap'?Def.map:Proc.page)($('#ap'));else if((adTab==='todo'||adTab==='past')&&$('#sheet').hidden&&document.activeElement!==$('#dq')){const h=JSON.stringify(Def.all());if(h!==lastDef){lastDef=h;const s=$('.scroll'),y=s.scrollTop;Def.list($('#ap'),adTab==='past');s.scrollTop=y}}else if(adTab==='now'&&$('#ap')){const s=$('.scroll'),y=s.scrollTop;aNow($('#ap'));s.scrollTop=y}}
+  const DT={todo:0,wait:1,past:2};
+  function repaint(){if(cur)return;if(adTab in DT||adTab==='dmap')for(const [i,n,,,c] of TABS().def){const b=$(`.trs [data-t=${i}]`);if(b)b.textContent=n+(c?' '+c:'')}if(Proc.dragging()){rt=setTimeout(repaint,300);return}const q=JSON.stringify(perms()),ch=lastPerm!==undefined&&lastPerm!==q;lastPerm=q;if(ch&&!master()&&$('#sheet').hidden)return render();if($('.hbox'))paintGrid();else if($('.ppage'))(adTab==='dmap'?Def.map:Proc.page)($('#ap'));else if(adTab in DT&&$('#sheet').hidden&&document.activeElement!==$('#dq')){const h=JSON.stringify(Def.all());if(h!==lastDef){lastDef=h;const s=$('.scroll'),y=s.scrollTop;Def.list($('#ap'),DT[adTab]);s.scrollTop=y}}else if(adTab==='now'&&$('#ap')){const s=$('.scroll'),y=s.scrollTop;aNow($('#ap'));s.scrollTop=y}}
   Proc=window.Proc({esc,dongs:()=>dongs(),unitsOf,fl,nm,M:()=>M,TR,work:status,std,rules,isPH,master,can,change,toast,sheet,closeSheet,time,open:u=>{if(location.hash==='#u-'+u)return;location.hash='u-'+u}});
   Def=window.Defect({esc,dongs:()=>dongs(),unitsOf,nm,M:()=>M,admin,can,ask,toast,sheet,closeSheet,time,trade:()=>trade,procs:()=>Proc.procs(),frame:(...a)=>Proc.frame(...a),zoomBtns:r=>Proc.zoomBtns(r),redraw:()=>{lastDef='';clearTimeout(rt);rt=setTimeout(repaint,30)},openAt:(u,p)=>{if(TR(p)){trade=p;Store.set('trade',p)}if(location.hash==='#u-'+u)return vUnit(u);location.hash='u-'+u}});
   async function boot(){await Store.init();dong=await Store.get('dong')||'101';trade=await Store.get('trade')||'muk';
