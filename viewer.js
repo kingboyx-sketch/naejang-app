@@ -14,7 +14,9 @@ class Viewer{
       for(const [x,y,h,r,ha,va,i,s,rm] of G.T){const L=s.split('\n'),f=h*1.22,w=Math.max(...L.map(q=>m.measureText(q).width))*f/100,Ht=h+(L.length-1)*h*1.6,t=r*Math.PI/180,c=Math.cos(t),n=Math.sin(t),u=rm?-1:1;
         const a=(ha===0?w/2:ha===2?-w/2:0),b=(va<2?Ht/2:va===3?-Ht/2:0)*u,X=x+c*a-n*b,Y=y+n*a+c*b;
         let ang=Math.atan2(-n,mir?-c:c);T.push({x:fx(X),y:fy(Y),h,f,w,L,a:ang,i})}};
-    add(V.c);for(const o in V.r)if(!opts.includes(o))add(V.r[o]);for(const o of opts)if(V.a[o])add(V.a[o]);
+    // 옵션 묶음 이름: 'B1|B2' 는 둘 중 하나, 'B1-K1' 은 B1 이면서 K1 이 아닐 때
+    const hit=k=>k.split('|').some(a=>{const [o,...n]=a.split('-');return opts.includes(o)&&!n.some(x=>opts.includes(x))});
+    add(V.c);for(const o in V.r)if(!hit(o))add(V.r[o]);for(const o in V.a)if(hit(o))add(V.a[o]);
     this.doc={paths:[...paths].map(([k,p])=>{const [c,w]=P.st[k];return{p,c:'#'+c,w}}),T:T.map(t=>({...t,c:'#'+P.st[t.i][0]})),F:F.map(([i,so,p])=>({p,c:'#'+P.st[i][0],a:so?.55:.13})),K:K.map(([i,...a])=>['#'+P.st[i][0],...a])};this.vw=V.w;this.vh=V.h;this.sok=false;this.draw()}
   get rc(){return [[1,0],[0,1],[-1,0],[0,-1]][this.r]}
   toS(x,y){const [c,n]=this.rc;return[(c*x-n*y)*this.s+this.tx,(n*x+c*y)*this.s+this.ty]}

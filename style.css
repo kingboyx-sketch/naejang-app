@@ -277,3 +277,6 @@ header.hm h1 small{display:inline;margin-left:4px}header.hm #bk~h1{flex:1;displa
 .drow p{order:4;grid-column:1/-1;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.drow p span{color:var(--ink2)}.drow small{order:5;grid-column:1/-1;color:var(--ink2);font-size:13px}
 @media(min-width:760px){.pad .drow{grid-template-columns:112px 128px 1fr auto 82px;gap:12px;padding:8px 14px}.pad .drow>*{order:0;grid-column:auto}.pad .drow small{text-align:right;white-space:nowrap}.pad .drow em{text-align:right}}
 @media(max-width:560px){.db input{order:9}.db .vw{margin-left:0}}
+
+.dc.dpick{padding:8px 0 0}.dm .dpick{padding:6px 10px 0;background:#fff}.dc.dpick button{padding:4px 12px}.dpick+.dc{padding-top:8px}
+.fh p small.ty{display:block;font-size:10.5px;font-weight:600;line-height:12px;color:var(--ink2)}
